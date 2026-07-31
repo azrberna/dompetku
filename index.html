@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DompetKu Pastel Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' }
+    </script>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-200 font-sans min-h-screen flex items-center justify-center p-3 sm:p-6 transition-colors duration-500">
+
+<!-- KARTU UTAMA -->
+<div class="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl shadow-xl p-5 sm:p-8 relative overflow-hidden transition-all duration-500">
+
+    <!-- HALAMAN LOGIN / MASUK NAMA -->
+    <div id="loginSection" class="space-y-6 relative z-10 transition-all duration-300">
+        <div class="flex justify-end">
+            <button type="button" id="themeToggleLogin" class="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl hover:scale-105 transition-all text-sm">
+                🌙
+            </button>
+        </div>
+        <div class="text-center space-y-1.5">
+            <h1 class="text-3xl font-extrabold tracking-tight text-violet-600 dark:text-violet-400">
+                DompetKu 𖹭
+            </h1>
+            <p class="text-slate-400 dark:text-slate-500 text-sm">Catat uang masuk & keluar dengan rapi.</p>
+        </div>
+        <form id="loginForm" class="space-y-4">
+            <div class="relative">
+                <input type="text" id="nameInput" required autocomplete="off" placeholder="Nama pemilik dompet..."
+                       class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl focus:outline-none focus:ring-2 focus:ring-violet-400 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 transition-all">
+            </div>
+            <button type="submit"
+                    class="w-full py-3.5 bg-violet-500 hover:bg-violet-600 dark:bg-violet-600 dark:hover:bg-violet-500 text-white font-semibold rounded-2xl shadow-md shadow-violet-500/20 transition-all active:scale-[0.98]">
+                Mulai Masuk
+            </button>
+        </form>
+    </div>
+
+    <!-- HALAMAN DASHBOARD TRANSAKSI -->
+    <div id="trackerSection" class="hidden space-y-4 relative z-10 transition-all duration-300">
+        <!-- Header & Info User + Tombol Tema -->
+        <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+                <h2 class="text-base sm:text-lg font-semibold text-slate-700 dark:text-slate-300">Dompet <span id="userGreeting" class="text-violet-500 dark:text-violet-400 font-bold"></span></h2>
+                <p class="text-xs text-slate-400">Kelola keuangan bulananmu.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="themeToggleDashboard" class="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl hover:scale-105 transition-all text-xs" title="Ganti Tema">
+                    🌙
+                </button>
+                <button id="logoutBtn" class="text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-rose-500/10 hover:text-rose-500 px-3 py-2 rounded-xl transition-all">
+                    Ganti User
+                </button>
+            </div>
+        </div>
+
+        <!-- Pemilih Bulan & Tombol Ekspor CSV -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-2 bg-slate-50 dark:bg-slate-950 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between w-full sm:w-auto">
+                <span class="text-xs font-semibold text-slate-500 mr-2">Periode:</span>
+                <input type="month" id="monthFilter" class="bg-transparent text-xs font-bold text-violet-600 dark:text-violet-400 focus:outline-none cursor-pointer">
+            </div>
+            <button type="button" id="exportBtn" class="w-full sm:w-auto text-xs bg-emerald-500 hover:bg-emerald-600 text-white font-medium px-3 py-1.5 rounded-xl shadow-sm transition-all flex items-center justify-center gap-1">
+                📊 Ekspor CSV
+            </button>
+        </div>
+
+        <!-- KARTU SALDO & INDIKATOR KESEHATAN KEUANGAN -->
+        <div class="bg-violet-500 dark:bg-violet-950/60 border border-violet-400/30 rounded-2xl p-5 text-white shadow-lg shadow-violet-500/10 space-y-3">
+            <div class="flex justify-between items-start">
+                <div>
+                    <p class="text-xs text-violet-200 font-medium" id="balanceTitle">Sisa Saldo Bulan Ini</p>
+                    <h3 id="totalBalance" class="text-3xl font-extrabold mt-1">Rp 0</h3>
+                </div>
+                <!-- Badge Indikator Kesehatan Keuangan -->
+                <div id="healthBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 shadow-sm transition-all duration-300">
+                    ✨ Aman
+                </div>
+            </div>
+            <div class="flex justify-between pt-3 border-t border-violet-400/30 text-xs">
+                <div>
+                    <span class="text-violet-200">Pemasukan:</span>
+                    <p id="totalIncome" class="font-bold text-emerald-300 mt-0.5">Rp 0</p>
+                </div>
+                <div class="text-right">
+                    <span class="text-violet-200">Pengeluaran:</span>
+                    <p id="totalExpense" class="font-bold text-rose-300 mt-0.5">Rp 0</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ringkasan Kategori / Progress Bar -->
+        <div id="categorySummaryContainer" class="bg-slate-50 dark:bg-slate-950/50 p-3.5 rounded-2xl border border-slate-200/60 dark:border-slate-800 space-y-2 hidden">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Pengeluaran Berdasarkan Kategori:</p>
+            <div id="categoryBars" class="space-y-2"></div>
+        </div>
+
+        <!-- Form Tambah Transaksi -->
+        <form id="expenseForm" class="space-y-3 bg-slate-50/50 dark:bg-slate-950/30 p-3.5 rounded-2xl border border-slate-200/60 dark:border-slate-800">
+            <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+                <button type="button" id="typeExpenseBtn" onclick="setTransactionType('expense')"
+                        class="py-2 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 text-rose-500 shadow-sm transition-all">
+                    🔴 Pengeluaran
+                </button>
+                <button type="button" id="typeIncomeBtn" onclick="setTransactionType('income')"
+                        class="py-2 text-xs font-semibold rounded-lg text-slate-400 transition-all">
+                    🟢 Pemasukan
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input type="text" id="descInput" required autocomplete="off" placeholder="Keterangan (Cth: Makan)..."
+                       class="w-full px-4 py-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 transition-all">
+
+                <select id="categoryInput" class="w-full px-3.5 py-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400 text-sm text-slate-700 dark:text-slate-200 transition-all">
+                    <option value="🍔 Makanan">🍔 Makanan</option>
+                    <option value="🚗 Transport">🚗 Transport</option>
+                    <option value="🛍️ Belanja">🛍️ Belanja</option>
+                    <option value="💡 Tagihan">💡 Tagihan</option>
+                    <option value="🎉 Hiburan">🎉 Hiburan</option>
+                    <option value="💰 Gaji/Masuk">💰 Gaji/Masuk</option>
+                    <option value="📦 Lainnya">📦 Lainnya</option>
+                </select>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <input type="date" id="dateInput" required
+                       class="px-3 py-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400 text-xs text-slate-700 dark:text-slate-200 transition-all">
+
+                <input type="text" id="amountInput" required autocomplete="off" placeholder="Nominal (Rp)..."
+                       class="flex-1 px-4 py-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 transition-all">
+
+                <button type="submit"
+                        class="bg-violet-500 hover:bg-violet-600 dark:bg-violet-600 dark:hover:bg-violet-500 px-5 py-3 rounded-xl font-semibold text-sm text-white shadow-md shadow-violet-500/20 transition-all active:scale-[0.98]">
+                    Simpan
+                </button>
+            </div>
+        </form>
+
+        <!-- Pencarian & Filter Kategori -->
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <input type="text" id="searchInput" placeholder="🔍 Cari riwayat transaksi..."
+                   class="flex-1 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400 text-xs text-slate-700 dark:text-slate-200 placeholder:text-slate-400">
+
+            <select id="filterCategory" class="px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-400 text-xs text-slate-700 dark:text-slate-200">
+                <option value="ALL">Semua Kategori</option>
+                <option value="🍔 Makanan">Makanan</option>
+                <option value="🚗 Transport">Transport</option>
+                <option value="🛍️ Belanja">Belanja</option>
+                <option value="💡 Tagihan">Tagihan</option>
+                <option value="🎉 Hiburan">Hiburan</option>
+                <option value="💰 Gaji/Masuk">Gaji/Masuk</option>
+                <option value="📦 Lainnya">Lainnya</option>
+            </select>
+        </div>
+
+        <!-- Daftar Riwayat Transaksi -->
+        <div class="space-y-2.5 max-h-44 overflow-y-auto pr-1" id="expenseListContainer"></div>
+    </div>
+
+</div>
+
+<!-- MODAL KONFIRMASI HAPUS -->
+<div id="deleteModal" class="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center space-y-4 animate-in fade-in zoom-in duration-200">
+        <div class="w-12 h-12 bg-violet-100 dark:bg-slate-800 text-violet-500 rounded-full flex items-center justify-center mx-auto text-xl">
+            ⚠️
+        </div>
+        <div class="space-y-1">
+            <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base">Hapus Catatan Ini?</h3>
+            <p class="text-xs text-slate-400">Data transaksi yang dihapus tidak bisa dikembalikan.</p>
+        </div>
+        <div class="flex gap-2 pt-2">
+            <button id="cancelDeleteBtn" type="button"
+                    class="flex-1 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 font-semibold rounded-xl text-xs transition-all">
+                Batal
+            </button>
+            <button id="confirmDeleteBtn" type="button"
+                    class="flex-1 py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-semibold rounded-xl text-xs shadow-md shadow-rose-500/20 transition-all">
+                Ya, Hapus
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="assets/script.js"></script>
+</body>
+</html>
