@@ -1,8 +1,9 @@
 // --- INISIALISASI SUPABASE ---
 const SUPABASE_URL = 'https://byfjstbccvnpvhxlbohw.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_IB-DaBlba7Rpyp7OjiHKCA_1XieA_cW';
-const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);const loginSection = document.getElementById('loginSection');
+const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+const loginSection = document.getElementById('loginSection');
 const trackerSection = document.getElementById('trackerSection');
 const loginForm = document.getElementById('loginForm');
 const nameInput = document.getElementById('nameInput');
@@ -41,7 +42,7 @@ const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
 
 let currentType = 'expense';
 let currentUser = localStorage.getItem('wallet_user');
-let expenses = JSON.parse(localStorage.getItem('wallet_expenses')) || [];
+let expenses = [];
 let itemToDeleteId = null;
 
 // Dark Mode Config
@@ -121,7 +122,6 @@ loginForm.addEventListener('submit', (e) => {
 });
 
 logoutBtn.addEventListener('click', () => {
-    // Animasi fade-out saat logout
     trackerSection.style.opacity = '0';
     setTimeout(() => {
         localStorage.removeItem('wallet_user');
@@ -151,7 +151,8 @@ function showDashboard(name, withAnimation = true) {
     renderExpenses();
 }
 
-expenseForm.addEventListener('submit', (e) => {
+// Event Submit Form Transaksi yang Terhubung ke Supabase
+expenseForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const desc = descInput.value.trim();
     const rawAmount = amountInput.value.replace(/\./g, '');
@@ -161,18 +162,27 @@ expenseForm.addEventListener('submit', (e) => {
 
     if (!desc || isNaN(amount) || amount <= 0 || !date) return;
 
-    const newTransaction = {
-        id: Date.now(),
-        desc: desc,
-        amount: amount,
-        type: currentType,
-        category: category,
-        date: date
-    };
+    const { error } = await _supabase
+        .from('expenses')
+        .insert([
+            {
+                user_email_or_name: currentUser,
+                desc: desc,
+                amount: amount,
+                type: currentType,
+                category: category,
+                date: date
+            }
+        ]);
 
-    expenses.push(newTransaction);
+    if (error) {
+        alert('Gagal menyimpan transaksi ke database!');
+        console.error(error);
+        return;
+    }
+
     monthFilter.value = date.substring(0, 7);
-    saveAndRender();
+    renderExpenses();
 
     descInput.value = '';
     amountInput.value = '';
@@ -183,16 +193,9 @@ monthFilter.addEventListener('change', renderExpenses);
 searchInput.addEventListener('input', renderExpenses);
 filterCategory.addEventListener('change', renderExpenses);
 
-function saveAndRender() {
-    localStorage.setItem('wallet_expenses', JSON.stringify(expenses));
-    renderExpenses();
-}
-
-// Mengambil data dari Supabase berdasarkan user yang aktif
 async function renderExpenses() {
     if (!currentUser) return;
 
-    // Ambil data dari tabel Supabase
     let { data, error } = await _supabase
         .from('expenses')
         .select('*')
@@ -204,9 +207,8 @@ async function renderExpenses() {
         return;
     }
 
-    expenses = data || []; // Simpan ke variabel lokal penampung
+    expenses = data || [];
 
-    // Lanjutkan proses filter & render tampilan seperti biasa...
     const selectedMonth = monthFilter.value;
     const keyword = searchInput.value.toLowerCase().trim();
     const selectedCat = filterCategory.value;
@@ -274,46 +276,16 @@ async function renderExpenses() {
     totalExpenseEl.textContent = `Rp ${totalExpense.toLocaleString('id-ID')}`;
 }
 
-// Saat menambah transaksi (Kirim ke Supabase)
-expenseForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const desc = descInput.value.trim();
-    const rawAmount = amountInput.value.replace(/\./g, '');
-    const amount = parseFloat(rawAmount);
-    const category = categoryInput.value;
-    const date = dateInput.value;
+window.promptDelete = function(id) {
+    itemToDeleteId = id;
+    deleteModal.classList.remove('hidden');
+};
 
-    if (!desc || isNaN(amount) || amount <= 0 || !date) return;
-
-    // Masukkan data ke Supabase
-    const { data, error } = await _supabase
-        .from('expenses')
-        .insert([
-            {
-                user_email_or_name: currentUser,
-                desc: desc,
-                amount: amount,
-                type: currentType,
-                category: category,
-                date: date
-            }
-        ]);
-
-    if (error) {
-        alert('Gagal menyimpan transaksi ke database!');
-        console.error(error);
-        return;
-    }
-
-    monthFilter.value = date.substring(0, 7);
-    renderExpenses();
-
-    descInput.value = '';
-    amountInput.value = '';
-    dateInput.value = new Date().toISOString().split('T')[0];
+cancelDeleteBtn.addEventListener('click', () => {
+    itemToDeleteId = null;
+    deleteModal.classList.add('hidden');
 });
 
-// Saat menghapus transaksi dari Supabase
 confirmDeleteBtn.addEventListener('click', async () => {
     if (itemToDeleteId !== null) {
         const { error } = await _supabase
@@ -332,6 +304,51 @@ confirmDeleteBtn.addEventListener('click', async () => {
     deleteModal.classList.add('hidden');
 });
 
+function renderCategoryProgress(catTotals, totalExpense) {
+    if (!categorySummaryContainer || !categoryBars) return;
+    categoryBars.innerHTML = '';
+    if (Object.keys(catTotals).length === 0 || totalExpense === 0) {
+        categorySummaryContainer.classList.add('hidden');
+        return;
+    }
+    categorySummaryContainer.classList.remove('hidden');
+    for (const [cat, amt] of Object.entries(catTotals)) {
+        const percent = Math.round((amt / totalExpense) * 100);
+        const row = document.createElement('div');
+        row.className = 'space-y-1';
+        row.innerHTML = `
+            <div class="flex justify-between text-[11px]">
+                <span class="font-medium text-slate-600 dark:text-slate-300">${cat}</span>
+                <span class="text-slate-400">Rp ${amt.toLocaleString('id-ID')} (${percent}%)</span>
+            </div>
+            <div class="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                <div class="bg-violet-500 h-full rounded-full" style="width: ${percent}%"></div>
+            </div>
+        `;
+        categoryBars.appendChild(row);
+    }
+}
+
+function updateHealthBadge(income, expense) {
+    if (!healthBadge) return;
+    if (income === 0 && expense === 0) {
+        healthBadge.className = "px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-slate-400/20 text-slate-300 border border-slate-400/30 shadow-sm transition-all duration-300";
+        healthBadge.textContent = "✨ Mulai Catat";
+        return;
+    }
+    const ratio = income > 0 ? (expense / income) : 1;
+    if (ratio <= 0.5) {
+        healthBadge.className = "px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 shadow-sm transition-all duration-300";
+        healthBadge.textContent = "✨ Sangat Aman";
+    } else if (ratio <= 0.85) {
+        healthBadge.className = "px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-400/20 text-amber-200 border border-amber-400/30 shadow-sm transition-all duration-300";
+        healthBadge.textContent = "⚠️ Waspada";
+    } else {
+        healthBadge.className = "px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-rose-400/20 text-rose-200 border border-rose-400/30 shadow-sm transition-all duration-300";
+        healthBadge.textContent = "🚨 Boros";
+    }
+}
+
 function formatDateDisplay(dateString) {
     if (!dateString) return '';
     const parts = dateString.split('-');
@@ -344,7 +361,7 @@ function formatDateDisplay(dateString) {
 }
 
 function formatMonthName(yearMonthString) {
-    if (!yearMonthString) return signYearMonth = '';
+    if (!yearMonthString) return '';
     const parts = yearMonthString.split('-');
     if (parts.length !== 2) return yearMonthString;
     const year = parts[0];
@@ -354,6 +371,7 @@ function formatMonthName(yearMonthString) {
 }
 
 function escapeHtml(text) {
+    if (!text) return '';
     const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return text.toString().replace(/[&<>"']/g, m => map[m]);
 }
